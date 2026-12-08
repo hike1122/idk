@@ -175,3 +175,19 @@ body[data-lbl="0"] nav button{font-size:0}
 .chp{background:var(--brs);border-radius:8px;padding:5px 10px;font-weight:650;font-size:14px;font-variant-numeric:tabular-nums}
 .chp small{font-weight:500;color:var(--m);font-size:12px}
 .wr{background:var(--brs);color:var(--t);border-radius:calc(var(--rad)*.85)}
+
+/* ===== transições suaves ===== */
+.pg-in{position:relative;animation:pgin .24s ease-out}
+@keyframes pgin{from{opacity:0;top:8px}to{opacity:1;top:0}}
+.fi{animation:fin .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes fin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+nav button{transition:color .2s,background .2s}nav svg{transition:opacity .2s}
+.shx{position:fixed;inset:0;display:flex;align-items:flex-end;z-index:9;pointer-events:none;background:#0007;transition:background .24s}.shx.out{background:#0000}
+.shx>div{background:var(--bg);width:100%;border-radius:calc(var(--rad)*1.4) calc(var(--rad)*1.4) 0 0;padding:8px 18px max(env(safe-area-inset-bottom),26px);max-height:92vh;overflow:hidden;transition:transform .24s ease-in}.shx.out>div{transform:translateY(100%)}
+.bub.nw{animation:fin .28s cubic-bezier(.2,.8,.2,1)}
+.toast{animation:fin .22s ease-out;transition:opacity .3s}.toast.bye{opacity:0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.cm{padding-bottom:190px}
+.chips button:disabled{opacity:.55}
+.chc.row{align-items:center}
+input[type=range]{accent-color:var(--c1)}

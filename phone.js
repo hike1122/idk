@@ -28,7 +28,7 @@ await p.evaluate(()=>{go('dieta');fSheet('Almoço')});await p.waitForTimeout(300
 await p.fill('#fsq,#fq,input[placeholder*="Buscar"],input[placeholder*="buscar"]','arroz').catch(async()=>{await p.evaluate(()=>{F.name='arroz';srch()})});
 await p.waitForTimeout(2500);
 let txt=await p.evaluate(()=>document.querySelector('.sheet')?.innerText||'');
-console.log('busca falha -> mostra erro+retry:',/Tentar de novo/.test(txt),/Sem internet|não responderam/.test(txt));
+console.log('busca falha -> mostra erro+retry:',/Tentar de novo/.test(txt),/Sem internet|sem resposta|limite|erro [0-9]/.test(txt));
 await p.screenshot({path:'shots/busca-falha.png'});
 mode='ok';await p.evaluate(()=>{WERRK='';delete WRES[qk()];srch()});await p.waitForTimeout(2500);
 txt=await p.evaluate(()=>document.querySelector('.sheet')?.innerText||'');

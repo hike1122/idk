@@ -39,6 +39,8 @@ import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.SystemClock;
+import android.app.SearchManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
@@ -143,6 +145,31 @@ public class MediaNow extends Plugin {
   public void cmd(PluginCall call) {
     MediaController c = ctl();
     String a = call.getString("a");
+    if ("search".equals(a)) {
+      String q = call.getString("q");
+      if (q == null || q.trim().isEmpty()) {
+        call.reject("busca vazia");
+        return;
+      }
+      JSObject res = new JSObject();
+      try {
+        if (c != null) {
+          c.getTransportControls().playFromSearch(q, null);
+          res.put("via", "session");
+        } else {
+          Intent i = new Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+          i.putExtra(SearchManager.QUERY, q);
+          i.putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*");
+          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          getContext().startActivity(i);
+          res.put("via", "intent");
+        }
+        call.resolve(res);
+      } catch (Exception e) {
+        call.reject("Nenhum player encontrou essa música");
+      }
+      return;
+    }
     if (c != null && a != null) {
       MediaController.TransportControls t = c.getTransportControls();
       if (a.equals("next")) t.skipToNext();
@@ -509,6 +536,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     String b = in.getStringExtra("body");
     AlarmUtil.rearm(c, id);
     Intent s = new Intent(c, AlarmService.class);
+    s.putExtra("id", id);
     s.putExtra("title", t);
     s.putExtra("body", b);
     try {
@@ -598,7 +626,7 @@ public class AlarmService extends Service {
     }
     String t = in == null ? null : in.getStringExtra("title");
     String b = in == null ? null : in.getStringExtra("body");
-    startRing(t == null ? "Alarme" : t, b == null ? "" : b);
+    startRing(t == null ? "Alarme" : t, b == null ? "" : b, in == null ? 0 : in.getIntExtra("id", 0));
     return START_NOT_STICKY;
   }
 
@@ -641,7 +669,7 @@ public class AlarmService extends Service {
     else startForeground(NID, n);
   }
 
-  private void startRing(String title, String body) {
+  private void startRing(String title, String body, int rid) {
     if (ringing) stopPlayers();
     ringing = true;
     ringTitle = title;
@@ -658,6 +686,7 @@ public class AlarmService extends Service {
     play();
     vibrate();
     int sec = AlarmUtil.sp(this).getInt("stopSec", 0);
+    if (rid == 9002) sec = sec > 0 ? Math.min(sec, 15) : 15;
     h.removeCallbacks(auto);
     if (sec > 0) h.postDelayed(auto, sec * 1000L);
   }
@@ -919,6 +948,27 @@ public class AlarmNow extends Plugin {
   }
 
   @PluginMethod
+  public void once(PluginCall call) {
+    Double ms = call.getDouble("ms");
+    Integer id = call.getInt("id");
+    boolean ok = false;
+    if (ms != null && id != null) {
+      ok = AlarmUtil.set(getContext(), id, ms.longValue(), call.getString("title", "Alarme"), call.getString("body", ""));
+    }
+    JSObject o = new JSObject();
+    o.put("ok", ok);
+    o.put("exact", AlarmUtil.canExact(getContext()));
+    call.resolve(o);
+  }
+
+  @PluginMethod
+  public void cancel(PluginCall call) {
+    Integer id = call.getInt("id");
+    if (id != null) AlarmUtil.cancel(getContext(), id);
+    call.resolve();
+  }
+
+  @PluginMethod
   public void openExact(PluginCall call) {
     try {
       Intent i;
@@ -940,3 +990,14 @@ const g='android/app/build.gradle';let gb=fs.readFileSync(g,'utf8');
 if(!gb.includes('mlkit:text-recognition'))gb=gb.replace(/dependencies\s*\{/,"dependencies {\n    implementation 'com.google.mlkit:text-recognition:16.0.1'");
 if(!gb.includes('mlkit:image-labeling'))gb=gb.replace(/dependencies\s*\{/,"dependencies {\n    implementation 'com.google.mlkit:image-labeling:17.0.9'");
 fs.writeFileSync(g,gb);
+// As chaves da IA ficam fora do GitHub: o segredo OPENROUTER_KEYS (separadas por vírgula ou linha) vira keys.js só dentro do app
+const ks=(process.env.OPENROUTER_KEYS||'').split(/[\s,;]+/).filter(k=>k.length>10),pub='android/app/src/main/assets/public/';
+if(ks.length&&fs.existsSync(pub)){fs.writeFileSync(pub+'keys.js','window.JD_KEYS='+JSON.stringify(ks)+';');console.log('keys.js: '+ks.length+' chave(s)')}else console.log('keys.js: sem OPENROUTER_KEYS (ok: cole as chaves no app, em APIs e chaves)');
+
+const rs='android/app/src/main/res/',wr=(p,t)=>{fs.mkdirSync(rs+p.replace(/[^/]*$/,''),{recursive:true});fs.writeFileSync(rs+p,t)},
+vec='<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n',
+ln='android:strokeColor="#FFFFFF" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round"';
+wr('drawable/jd_ic_bg.xml',vec+'  <path android:pathData="M0,0h108v108h-108z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear"><item android:offset="0" android:color="#4F6BFF"/><item android:offset="1" android:color="#8B5CF6"/></gradient></aapt:attr></path>\n</vector>\n');
+wr('drawable/jd_ic_fg.xml',vec+'  <path android:pathData="M54,29 A25,25 0 1 1 29,54" android:strokeWidth="4.5" '+ln+'/>\n  <path android:pathData="M54,66 C45,62 44,50 54,42 C64,50 63,62 54,66 Z M54,66 L54,72 M54,62 L54,51" android:strokeWidth="4" '+ln+'/>\n</vector>\n');
+const ai='<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@drawable/jd_ic_bg"/>\n  <foreground android:drawable="@drawable/jd_ic_fg"/>\n  <monochrome android:drawable="@drawable/jd_ic_fg"/>\n</adaptive-icon>\n';
+wr('mipmap-anydpi-v26/ic_launcher.xml',ai);wr('mipmap-anydpi-v26/ic_launcher_round.xml',ai);
