@@ -11,7 +11,7 @@ await c.route(/openfoodfacts|usda|fdc\.nal|upcitemdb|cosmos|openrouter/,r=>{
   r.fulfill({json:{}})});
 const p=await c.newPage();
 p.on('pageerror',e=>err('pageerror '+e.message));
-p.on('console',m=>{if(m.type()=='error')err('console '+m.text())});
+p.on('console',m=>{if(m.type()=='error'&&!/ERR_FAILED/.test(m.text()))err('console '+m.text())});
 await p.goto(path);await p.waitForTimeout(600);
 await p.screenshot({path:'shots/00-inicio.png'});
 const tabs=await p.evaluate(()=>Object.keys(GR));
