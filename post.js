@@ -175,11 +175,11 @@ public class MediaNow extends Plugin {
       if (a.equals("next")) t.skipToNext();
       else if (a.equals("prev")) t.skipToPrevious();
       else if (a.equals("seek")) {
-        Long ms = call.getLong("ms");
-        if (ms != null) t.seekTo(ms);
+        long ms = call.getData().optLong("ms", -1);
+        if (ms >= 0) t.seekTo(ms);
       } else if (a.equals("queue")) {
-        Long id = call.getLong("id");
-        if (id != null) t.skipToQueueItem(id);
+        long id = call.getData().optLong("id", -1);
+        if (id >= 0) t.skipToQueueItem(id);
       } else {
         PlaybackState s = c.getPlaybackState();
         if (s != null && s.getState() == PlaybackState.STATE_PLAYING) t.pause();
@@ -949,11 +949,11 @@ public class AlarmNow extends Plugin {
 
   @PluginMethod
   public void once(PluginCall call) {
-    Double ms = call.getDouble("ms");
+    long ms = call.getData().optLong("ms");
     Integer id = call.getInt("id");
     boolean ok = false;
-    if (ms != null && id != null) {
-      ok = AlarmUtil.set(getContext(), id, ms.longValue(), call.getString("title", "Alarme"), call.getString("body", ""));
+    if (ms > 0 && id != null) {
+      ok = AlarmUtil.set(getContext(), id, ms, call.getString("title", "Alarme"), call.getString("body", ""));
     }
     JSObject o = new JSObject();
     o.put("ok", ok);
