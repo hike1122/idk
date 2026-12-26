@@ -40,8 +40,9 @@ const MEALS=['Café da manhã','Almoço','Lanche','Jantar','Ceia'];
 const MIC=[['Fibra',4,25,'g'],['Sódio',5,2300,'mg'],['Cálcio',6,1000,'mg'],['Ferro',7,14,'mg'],['Potássio',8,3500,'mg'],['Vitamina C',9,90,'mg']];
 const TIPS=['💧 Beba um copo d’água e espere 10 minutos antes de decidir.','🧠 Pergunte: é fome física ou emoção (estresse, tédio, solidão, cansaço)?','🚶 Mude de ambiente: caminhe 10 min, tome um banho, escove os dentes.','🍳 Se for fome de verdade, faça uma refeição completa e sentado: proteína + fibra (ovo, iogurte, fruta).','📵 Se for comer: prato servido, sem telas, devagar. Sem culpa.','🚫 Não compense depois: nada de pular refeição ou esticar o jejum por culpa. Volte ao plano na próxima refeição.','🛒 Deixe longe da vista os alimentos que você costuma exagerar.','🤝 Se acontece com frequência ou causa sofrimento, converse com um psicólogo ou nutricionista.'];
 const def={p:{sex:'f',age:30,w:70,h:165,act:1,goal:1},g:{p:110,c:200,f:60,water:2500},fast:{s:'12:00',e:'20:00',n:1},days:{},tasks:[{id:1,t:'Beber a meta de água'},{id:2,t:'Respeitar a janela de comer'},{id:3,t:'Registrar as refeições'},{id:4,t:'Me mexer 20 minutos'}],start:dk(),sos:[],wt:[]};
-let S=Object.assign({},def,JSON.parse(localStorage.getItem(K)||'{}')),D=dk(),tab='hoje',CM=new Date(),F,st;
-const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const load=()=>{const t=localStorage.getItem(K);try{return JSON.parse(t||'{}')}catch(e){localStorage.setItem(K+'_corrompido',t);return{}}};
+let S=Object.assign({},def,load()),D=dk(),tab='hoje',CM=new Date(),F,st;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Sem espaço: não consegui salvar. Faça um backup e apague fotos antigas.')}};
 const day=d=>{d=d||D;return S.days[d]||(S.days[d]={food:[],water:0,ex:0,todo:{}})};
 const goalK=()=>S.g.p*4+S.g.c*4+S.g.f*9,gk=d=>(S.days[d]&&S.days[d].k)||goalK();
 const tot=d=>{const t=Array(10).fill(0);((S.days[d]||{food:[]}).food).forEach(x=>x.meal==NC||x.v.forEach((n,i)=>t[i]+=n));((S.days[d]||{}).adj||[]).forEach(x=>x.v.forEach((n,i)=>t[i]+=n));return t};
@@ -396,7 +397,7 @@ Mel,304,0.3,82,0,0.2,4,6,0.4,52,1
 Pizza mussarela,266,11,33,10,2,598,184,2.1,172,1`.split('\n').forEach(l=>{const a=l.split(',');DB.push([a[0],...a.slice(1).map(Number)])});
 const nz=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=(q,a)=>{const w=nz(q).split(/\s+/).filter(Boolean);return a.map((x,i)=>{const n=nz(x[0]);if(!w.every(t=>n.includes(t)))return null;let s=0;w.forEach(t=>{s+=n.startsWith(t)?3:n.includes(' '+t)?2:1});return[x,i,s-n.length/100]}).filter(Boolean).sort((p,q)=>q[2]-p[2])};
-let WT,WRES={},WBUSY=0;
+let WT,WRES={},WIN={},WFAIL={},OFFP=0;
 const qk=()=>nz(F.name||'').replace(/[^a-z0-9 ]/g,'');
 function wp2(k,i){const r=(WRES[k]||[])[i];if(!r)return;let n=S.lib.findIndex(x=>x[0]==r[0]);if(n<0){S.lib.push(r);n=S.lib.length-1;save()}pk(DB.length+n)}
 // ---- informação nutricional completa
@@ -444,8 +445,8 @@ const ean=c=>{if(![8,12,13,14].includes(c.length))return false;const d=c.split('
 const codeVars=c=>{const a=[c];if(c.length==12)a.push('0'+c);if(c.length==13&&c[0]=='0')a.push(c.slice(1));if(c.length==14)a.push(c.slice(1));return a.filter((x,i)=>a.indexOf(x)==i)};
 async function offGet(c){let err;for(let t=0;t<2;t++){try{const r=await tmo('https://world.openfoodfacts.org/api/v2/product/'+c+'.json?fields='+OFF_F,9000);if(r.status==404)return null;const j=await r.json();return j.status==1&&j.product?j.product:null}catch(e){err=e}}throw err}
 async function offCode(c){for(const v of codeVars(c)){const p=await offGet(v);if(p)return p}return null}
-async function offSearch(q,n){let a=[],bad=0;const u=h=>'https://'+h+'.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size='+(n||15)+'&lc=pt&sort_by=unique_scans_n&fields='+OFF_F+'&search_terms='+encodeURIComponent(q);
-for(const h of['br','world']){try{const j=await(await tmo(u(h),9000)).json();a=(j.products||[]).filter(p=>(p.product_name||p.product_name_pt)&&p.nutriments).map(off).filter(x=>x[1]>0);if(a.length>=3)break}catch(e){bad++}}
+async function offSearch(q,n){if(Date.now()<OFFP)throw new Error('limit');let a=[],bad=0;const u=h=>'https://'+h+'.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size='+(n||15)+'&lc=pt&sort_by=unique_scans_n&fields='+OFF_F+'&search_terms='+encodeURIComponent(q);
+for(const h of['br','world']){try{const res=await tmo(u(h),9000);if(res.status==429){OFFP=Date.now()+6e4;bad=2;break}const j=await res.json();a=(j.products||[]).filter(p=>(p.product_name||p.product_name_pt)&&p.nutriments).map(off).filter(x=>x[1]>0);if(a.length>=3)break}catch(e){bad++}}
 if(bad==2&&!a.length)throw new Error('net');return a}
 
 // ---- código de barras
@@ -611,10 +612,10 @@ const aiGet=()=>{try{return JSON.parse(localStorage.getItem(AIK))||{}}catch(e){r
 const aiKeys=a=>((a.keys&&a.keys.length?a.keys:[a.key])||[]).filter(Boolean);
 const aiProvs=a=>{a=a||aiGet();const o=[];if(a.on!==0&&a.url&&aiKeys(a).length)o.push({id:'main',name:'OpenRouter',url:a.url,keys:aiKeys(a),model:a.model||'',mt:a.mt||{},main:1});(a.extra||[]).forEach((e,i)=>{if(e&&e.on!==0&&e.url&&aiKeys(e).length)o.push({id:'x'+i,name:e.name||'IA '+(i+1),url:e.url,keys:aiKeys(e),model:e.model||'',vmodel:e.vmodel||'',mt:{}})});return o};
 const aiOn=()=>aiProvs().length>0;
-function aiSeed(){try{if(!AI_KEYS.length||localStorage.getItem('jd_ai_seeded'))return;const a=JSON.parse(localStorage.getItem(AIK)||'null');
+function aiSeed(){try{if(!AI_KEYS.length||localStorage.getItem('jd_ai_seeded')==AI_KEYS.join())return;const a=JSON.parse(localStorage.getItem(AIK)||'null');
 if(!a||!aiKeys(a).length)localStorage.setItem(AIK,JSON.stringify(Object.assign({},a||{},{url:(a&&a.url)||'https://openrouter.ai/api/v1',model:(a&&a.model)||'',key:AI_KEYS[0],keys:AI_KEYS.slice(),auto:a&&a.auto===false?false:true})));
-else{a.keys=aiKeys(a).concat(AI_KEYS).filter((k,i,l)=>l.indexOf(k)==i);localStorage.setItem(AIK,JSON.stringify(a))}
-localStorage.setItem('jd_ai_seeded','1')}catch(e){}}
+else{a.keys=AI_KEYS.concat(aiKeys(a)).filter((k,i,l)=>l.indexOf(k)==i);localStorage.setItem(AIK,JSON.stringify(a))}
+localStorage.setItem('jd_ai_seeded',AI_KEYS.join())}catch(e){}}
 aiSeed();
 const jx=t=>{const m=String(t).replace(/```(?:json)?/g,'').match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}};
 const hard=m=>Object.assign(new Error(m),{hard:1});
@@ -648,11 +649,11 @@ if(!provs.length)throw hard('Configure a IA primeiro.');
 let last,n=0;const now=()=>Date.now(),bar=!opt.quiet;if(bar)aiBar('busy','🤖 Pensando…');
 try{
 prov:for(const p of provs){const tried=new Set(),
-stages=[async()=>aiUserModels(p,kind),async()=>aiOR(p)?(await aiAutoM(kind)).slice(0,5):[],async()=>aiOR(p)?['openrouter/free']:[]];
+stages=[async()=>aiUserModels(p,kind),async()=>aiOR(p)?(await aiAutoM(kind)).slice(0,5):[],async()=>aiOR(p)?['openrouter/free']:[]];if(!p.keys.some(k=>!(AIBAD[k]>now())))throw last||hard('A IA está em pausa (limite ou chave recusada). Espere 1 minuto ou toque em Testar conexão.');
 for(const stg of stages){let ms=(await stg()).filter(m=>!tried.has(m));const nk=ms.filter(m=>!(opt.skip||[]).includes(m));if(nk.length)ms=nk;
 ms=ms.filter(m=>!(AIBADM[m]>now())).concat(ms.filter(m=>AIBADM[m]>now()).slice(0,1));
-for(const m of ms){tried.add(m);let ks=p.keys.filter(k=>!(AIBAD[k]>now()));if(!ks.length)ks=p.keys.slice();const kk=ks.filter(k=>!(AIBADKM[k+'|'+m]>now()));if(kk.length)ks=kk;
-for(const k of ks){if(++n>5)throw last||hard('A IA não respondeu.');
+for(const m of ms){tried.add(m);let ks=p.keys.filter(k=>!(AIBAD[k]>now()));if(!ks.length)throw last||hard('A IA está em pausa (limite ou chave recusada). Espere 1 minuto ou toque em Testar conexão.');const kk=ks.filter(k=>!(AIBADKM[k+'|'+m]>now()));if(kk.length)ks=kk;
+for(const k of ks){if(++n>3)throw last||hard('A IA não respondeu.');
 if(bar)aiBar('busy','🤖 '+aiShort(m)+(n>1?' · tentativa '+n:'')+'…');const ts=now();
 try{const t=await aiCall1(msgs,max,Object.assign({},a,{url:p.url,model:m}),k,opt.json);AILOG.push({ok:1,m,k:k.slice(-4),ms:now()-ts,kind});if(AILOG.length>30)AILOG.shift();if(bar)aiBar();return{text:t,model:m,prov:p.name,kind}}
 catch(e){last=e;AILOG.push({ok:0,m,k:k.slice(-4),ms:now()-ts,st:e.st||0,msg:String(e.message).slice(0,140),kind});if(AILOG.length>30)AILOG.shift();
@@ -660,7 +661,7 @@ const c=aiClass(e),txt=String(e.raw||'')+' '+String(e.message||'');
 if(aiPOL.test(txt))throw Object.assign(e,{hard:1});
 const spare=()=>p.keys.some(x=>x!=k&&!(AIBAD[x]>now()));
 if(c=='key'){AIBAD[k]=now()+36e5;if(!spare())throw e;continue}
-if(c=='rate'){if(aiDAY.test(txt)){AIBAD[k]=now()+108e5;if(!spare())throw e}else AIBADKM[k+'|'+m]=now()+12e4;continue}
+if(c=='rate'){if(aiDAY.test(txt)){AIBAD[k]=now()+108e5;if(!spare())throw e}else if(/upstream|provider returned/i.test(txt))AIBADKM[k+'|'+m]=now()+12e4;else{AIBAD[k]=now()+6e4;if(!spare())throw e}continue}
 if(c=='net')continue prov;
 AIBADM[m]=now()+18e5;break}}}}}
 throw last||hard('A IA não respondeu.')}
@@ -677,7 +678,6 @@ try{
 if(N&&N.request){const r=await N.request({url,method:'POST',headers:H,data:body,connectTimeout:15000,readTimeout:70000});st=r.status;d=r.data}
 else{const c=new AbortController(),t=setTimeout(()=>c.abort(),70000);try{const r=await fetch(url,{method:'POST',headers:H,body:JSON.stringify(body),signal:c.signal});st=r.status;d=await r.text()}finally{clearTimeout(t)}}
 }catch(e){const m=String(e&&e.message||e).slice(0,120),x=hard('Sem conexão com a IA ('+m+'). Confira a internet.');if(/time/i.test(m)){x.hard=0;x.st=504;x.message='A IA demorou demais para responder ('+String(a.model).split('/').pop()+').'}throw x}
-if((st==400||st==404)&&a.model=='openrouter/free')return aiCall1(msgs,max,Object.assign({},a,{model:'openrouter/free:free'}),key);
 if(st>=400){const e=new Error(aiErr(st,d));e.hard=st==401||st==402||st==403||st==429;e.rate=st==429;e.st=st;e.raw=String(typeof d=='string'?d:JSON.stringify(d||'')).slice(0,300);throw e}
 let j;try{j=typeof d=='string'?JSON.parse(d):d}catch(e){throw new Error('Resposta inesperada da IA.')}
 if(j&&j.error&&!(j.choices&&j.choices.length)){const cd=+j.error.code||502,e=new Error(aiErr(cd,j));e.st=cd;e.hard=cd==401||cd==402||cd==403||cd==429;e.raw=JSON.stringify(j.error).slice(0,300);throw e}
@@ -724,7 +724,8 @@ const aiKs=p=>$('#'+p+'k').value.split(/[\s,;]+/).map(x=>x.trim()).filter((x,i,l
 const aiRead=p=>{const c=$('#'+p+'a'),t=$('#'+p+'p'),pr=t?t.value.trim():aiGet().prompt;return{url:$('#'+p+'u').value.trim(),model:$('#'+p+'m').value.trim(),key:aiKs(p)[0]||'',keys:aiKs(p),auto:c?c.checked:aiGet().auto!==false,mt:aiMt(p),prompt:pr&&pr!=AIP_DEF?pr.slice(0,4000):undefined}};
 const aiMt=p=>{const g=id=>{const e=$('#'+id);return e?e.value.trim():undefined};return $('#'+p+'mc')?{chat:g(p+'mc'),text:g(p+'mt'),vision:g(p+'mv')}:aiGet().mt};
 function aiPDef(){const t=$('#asp');if(t)t.value=AIP_DEF;toast('Padrão restaurado. Toque em Salvar.')}
-async function aiTest(p){const a=aiRead(p);toast('Testando…');try{await aiCall([{role:'user',content:'Responda apenas: ok'}],600,a);toast('Funcionou ✓')}catch(e){toast(String(e.message||e))}const s=$('#ais');if(s)s.innerHTML=aiStat()}
+const aiUnpause=()=>{for(const k in AIBAD)delete AIBAD[k]};
+async function aiTest(p){aiUnpause();const a=aiRead(p);toast('Testando…');try{await aiCall([{role:'user',content:'Responda apenas: ok'}],600,a);toast('Funcionou ✓')}catch(e){toast(String(e.message||e))}const s=$('#ais');if(s)s.innerHTML=aiStat()}
 function aiSave(p){const a=aiRead(p);if(!a.key||!a.url)return toast('Preencha endereço e chave.');try{localStorage.setItem(AIK,JSON.stringify(Object.assign({},aiGet(),a)))}catch(e){return toast('Não consegui salvar.')}toast('IA salva.');p=='as'?render():aiBack()}
 function aiDel(p){try{localStorage.removeItem(AIK)}catch(e){}toast('Chave apagada.');p=='as'?render():aiBack(0)}
 function aiBack(go){const food=AIC=='food'&&FS&&FS.u,lab=AIC=='label'&&LB&&LB.o;
@@ -799,7 +800,7 @@ E2K.length=0;E2K.push(...Object.keys(E2).sort((a,b)=>b.length-a.length));
 calLoad();
 // ---- comida sem contar
 const NC='Sem contar';
-let RPz=0,WERR=0,SMORE=0,LQ2='',KBO=0;
+let RPz=0,SMORE=0,LQ2='',KBO=0;
 function ringN(t,k){return Math.round(S.ringEat?t[0]:Math.abs(k-t[0]))}
 function ringL(t,k){return S.ringEat?'já comi':t[0]>k?'acima':'restam'}
 function ringT(){S.ringEat=S.ringEat?0:1;save();render()}
@@ -891,11 +892,11 @@ if(!row&&!name){const jobs=[];if(d.upc)jobs.push(upcName(c));if(d.cosmos&&d.cosm
 return{row,name,src,net:!ok&&bad>0}}
 function codeRemember(name){if(LASTCODE&&Date.now()-LASTCODE_T<6e5){S.codes=S.codes||{};S.codes[LASTCODE]=name;LASTCODE=''}}
 // busca por nome em vários bancos
-async function webAuto(){const q=F&&(F.name||'').trim(),k=qk();if(!q||WRES[k]||/^\d{8,14}$/.test(q))return;WBUSY=1;WERR=0;srch();
+async function webAuto(){const q=F&&(F.name||'').trim(),k=qk();if(!q||WRES[k]||WIN[k]||/^\d{8,14}$/.test(q))return;WIN[k]=1;delete WFAIL[k];srch();
 const d=dbGet(),jobs=[];if(d.off)jobs.push(offSearch(q,12).then(a=>tag(a,'OFF')));if(d.usda)jobs.push(usdaSearch(q,10).then(a=>tag(a,'USDA')));
 const rs=await Promise.allSettled(jobs),L=rs.filter(x=>x.status=='fulfilled').map(x=>x.value),seen={},out=[];
 for(let i=0;out.length<30&&L.some(a=>a[i]);i++)L.forEach(a=>{const r=a[i];if(r&&!seen[nz(r[0])]){seen[nz(r[0])]=1;out.push(r)}});
-WERR=jobs.length&&!L.length?1:0;WRES[k]=out;WBUSY=0;if($('#sr'))srch()}
+if(jobs.length&&!L.length)WFAIL[k]=Date.now()+3e4;else WRES[k]=out;delete WIN[k];if($('#sr'))srch()}
 function recFoods(n){const seen={},out=[],all=ALL();for(const d of Object.keys(S.days).sort().reverse()){const fd=S.days[d].food||[];for(let i=fd.length-1;i>=0;i--){const x=fd[i];if(!x.name||seen[x.name]||!(x.gr>0))continue;seen[x.name]=1;const k=all.findIndex(z=>z[0]==x.name);if(k>=0)out.push({r:all[k],i:k,src:'REC'});else{const g=100/x.gr;out.push({r:[x.name].concat(x.v.slice(0,10).map(v=>+(v*g).toFixed(1)),[x.u||0,x.xb||{},x.ing||'']),i:-1,src:'REC'})}if(out.length>=n)return out}}return out}
 function srch(){const e=$('#sr');if(!e)return;const q=(F.name||'').trim();if(q!=LQ2){SMORE=0;LQ2=q}SR=[];
 const row=(r,i,src)=>{SR.push({r,i,src});const m=i>=DB.length;return `<div class=fr onclick="pickR(${SR.length-1})"><div class=n><div><span class="bd${m?' my':''}">${m?'MEU':esc(src&&src!='REC'?src:'TACO')}</span>${esc(r[0])}</div><small>P ${r[2]} · C ${r[3]} · G ${r[4]}</small></div><div class=k><b>${Math.round(r[1])}</b><br><small>kcal/100 g</small></div></div>`},
@@ -909,10 +910,11 @@ let loc=[],fuzzy=0;if(SF!='web'){loc=rank(q,ALL()).filter(y=>(y[1]>=DB.length||!
 const web=SF=='my'?[]:(WRES[qk()]||[]).filter(kfOk),lim=SMORE?30:8,wl=SMORE||SF=='web'?20:6;let h=chips+kfRow;
 if(loc.length)h+=`<div class=fh>${fuzzy?'Parecidos':SF=='my'?'Meus alimentos':'Seus alimentos e tabela'}</div>`+box(loc.slice(0,lim).map(y=>row(y[0],y[1])).join(''));
 if(web.length)h+=`<div class=fh>Internet</div>`+box(web.slice(0,wl).map(r=>row(r,-1,r[14]||'OFF')).join(''));
-if(SF!='my'&&WBUSY)h+='<small style="display:block;margin:8px 4px">🌐 Buscando na internet…</small>';else if(SF!='my'&&WERR&&!web.length)h+='<small style="display:block;margin:8px 4px">🌐 Sem internet</small>';
+if(SF!='my'&&WIN[qk()])h+='<small style="display:block;margin:8px 4px">🌐 Buscando na internet…</small>';else if(SF!='my'&&WFAIL[qk()])h+='<small style="display:block;margin:8px 4px">A busca na internet falhou (sem conexão ou limite do site). <button class=lk onclick="delete WFAIL[qk()];OFFP=0;webAuto()">Tentar de novo</button></small>';
 if(loc.length>lim||web.length>wl)h+='<button style="width:100%;margin-top:6px" onclick="SMORE=1;srch()">Mostrar mais</button>';
-if(!loc.length&&!web.length&&!WBUSY&&q.length>2)h+=`<div class=card style="text-align:center"><small>Nada encontrado para “${esc(q)}”.</small>${KF=='f'?'<button class=lk onclick="KF=\'all\';srch()">Ver refeições também</button>':''}<button class=pri style="width:100%;margin-top:10px" onclick="manualGo()">Criar alimento</button><button style="width:100%;margin-top:8px" onclick="manualGo();aiNew(0)">🤖 Criar com IA</button></div>`;
-e.innerHTML=h;if(nz(q).length>2&&SF!='my'&&!WRES[qk()])WT=setTimeout(webAuto,550);trDom(e)}
+if(!loc.length&&!web.length&&!WIN[qk()]&&q.length>2)h+=`<div class=card style="text-align:center"><small>Nada encontrado para “${esc(q)}”.</small>${KF=='f'?'<button class=lk onclick="KF=\'all\';srch()">Ver refeições também</button>':''}<button class=pri style="width:100%;margin-top:10px" onclick="manualGo()">Criar alimento</button></div>`;
+if(q.length>2&&SF!='my')h+='<button style="width:100%;margin-top:8px" onclick="manualGo();aiNew(0)">Não achou? Perguntar à IA</button>';
+e.innerHTML=h;if(nz(q).length>2&&SF!='my'&&!WRES[qk()]&&!WIN[qk()]&&!(WFAIL[qk()]>Date.now()))WT=setTimeout(webAuto,550);trDom(e)}
 function pkR(r){F.name=r[0];F.u=r[11]||UN[r[0]]||0;F.n=F.u?1:0;F.gr=F.u||100;F.xb=r[12]||{};F.ing=r[13]||'';F.step='d';F.man=0;fRe();fill()}
 const pk=i=>pkR(ALL()[i]);
 function pickR(n){const x=SR[n];if(!x)return;if(x.i>=0)return pk(x.i);let k=S.lib.findIndex(z=>z[0]==x.r[0]);if(k<0){S.lib.push(x.r);k=S.lib.length-1;save()}pk(DB.length+k)}
@@ -990,13 +992,14 @@ S.libIA=S.libIA||{};S.libIA[F.name]=1;save();F.xb=r[12];fill();toast(n?n+' nutri
 catch(e){toast(String(e.message||e))}}
 
 // novo alimento: a IA analisa (nome ou foto) e preenche a página inteira
+const webRef=nm=>{const l=(WRES[nz(nm).replace(/[^a-z0-9 ]/g,'')]||[]).slice(0,3);return l.length?'Referências da internet por 100 g (use só se for o mesmo alimento): '+l.map(x=>x[0]+' = '+x[1]+' kcal, P '+x[2]+', C '+x[3]+', G '+x[4]).join('; ')+'. ':''};
 const AIALL=Object.assign({},AIM,AIX);
 async function aiNew(mode){if(!aiOn())return aiCfg('');const ne=$('#fnm'),nm=((ne&&ne.value)||F.name||'').trim();let img=null;
 if(mode==1||mode==2){const s=await grab({src:'CAMERA',w:2000});if(!s)return;img=await prep(s.u,{max:1500})}
 else if(!nm&&mode!=3)return toast('Digite o nome do alimento primeiro.');
 toast('🤖 Analisando o alimento…');
 try{const fl=Object.keys(AIALL).map(k=>AIALL[k]).filter((x,i,l)=>l.indexOf(x)==i),sch='{"nome":"","porcao_g":0,"unidade_g":null,"confianca":0,"observacao":"","ingredientes":"","por100":{'+fl.map(x=>'"'+x+'":null').join(',')+'}}',
-P=aiHead()+'Tarefa: analisar um alimento e preencher a ficha nutricional completa. '+(mode==2?'A imagem mostra o rótulo/tabela nutricional: copie os valores da tabela (converta para 100 g se vier por porção) e use a tabela TACO/USDA só para o que o rótulo não traz. ':mode==1?'A imagem mostra o alimento: identifique-o e estime. ':mode==3?'O código de barras do produto é '+LASTCODE+'. Se você RECONHECE o produto com segurança, preencha o nome (com a marca) e a tabela; se NÃO reconhecer, deixe "nome" vazio e "por100" com null. Não chute. ':'')+(nm?'Nome informado pelo usuário: "'+nm+'". ':'')+'Regras: valores POR 100 g do alimento como é consumido (cru ou cozido conforme o nome). Use valores de tabela (TACO, depois USDA) e não invente: null quando não souber, 0 quando for realmente zero. "porcao_g" é uma porção típica em gramas. "unidade_g" é o peso de 1 unidade, fatia ou colher quando fizer sentido (senão null). "confianca" vai de 0 a 1. "observacao": 1 frase com a fonte ou a dúvida. Responda SÓ com JSON, sem texto extra, neste formato: '+sch+'. Campos terminados em _mg estão em mg, _ug em microgramas e os demais em gramas.',
+P=aiHead()+'Tarefa: analisar um alimento e preencher a ficha nutricional completa. '+(mode==2?'A imagem mostra o rótulo/tabela nutricional: copie os valores da tabela (converta para 100 g se vier por porção) e use a tabela TACO/USDA só para o que o rótulo não traz. ':mode==1?'A imagem mostra o alimento: identifique-o e estime. ':mode==3?'O código de barras do produto é '+LASTCODE+'. Se você RECONHECE o produto com segurança, preencha o nome (com a marca) e a tabela; se NÃO reconhecer, deixe "nome" vazio e "por100" com null. Não chute. ':'')+(nm?'Nome informado pelo usuário: "'+nm+'". ':'')+webRef(nm)+'Regras: valores POR 100 g do alimento como é consumido (cru ou cozido conforme o nome). Use valores de tabela (TACO, depois USDA) e não invente: null quando não souber, 0 quando for realmente zero. "porcao_g" é uma porção típica em gramas. "unidade_g" é o peso de 1 unidade, fatia ou colher quando fizer sentido (senão null). "confianca" vai de 0 a 1. "observacao": 1 frase com a fonte ou a dúvida. Responda SÓ com JSON, sem texto extra, neste formato: '+sch+'. Campos terminados em _mg estão em mg, _ug em microgramas e os demais em gramas.',
 j=await aiJson([{role:'user',content:[{type:'text',text:P}].concat(img?[{type:'image_url',image_url:{url:img}}]:[])}],2600,j=>mode==3?(j&&typeof j=='object'):(j&&j.por100&&['kcal','prot','carb','gord'].some(f=>+j.por100[f]>0))),
 p=j.por100||{},n=f=>{const v=+p[f];return isFinite(v)&&v>0?v:0},P1=n('prot'),C1=n('carb'),G1=n('gord'),est=4*P1+4*C1+9*G1;let kc=n('kcal');
 if(!kc||(est>20&&Math.abs(kc-est)/est>.35))kc=est;
@@ -1199,14 +1202,14 @@ function vApis(){const a=aiGet();return `<h1>APIs e chaves</h1><small style="dis
 // ---- IA: ranking de modelos, diagnóstico
 const aiScore=m=>{const id=m.id.toLowerCase(),sz=+((id.match(/(\d{1,3})b\b/)||[])[1]||0);let s=Math.min(sz,120)/4;if(/llama|gemma|qwen|mistral|deepseek|gpt-oss|glm|nemotron|phi|gemini/.test(id))s+=10;if(/preview|exp|alpha|beta|stealth|test/.test(id))s-=15;return s+Math.min(m.c,131072)/16384};
 const IMG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-async function aiDiag(){const ps=aiProvs();sheet('<h2>Diagnóstico da IA</h2><div id=dg><small>Testando…</small></div><button style="width:100%;margin-top:12px" onclick="closeS()">Fechar</button>');
+async function aiDiag(){aiUnpause();const ps=aiProvs();sheet('<h2>Diagnóstico da IA</h2><div id=dg><small>Testando…</small></div><button style="width:100%;margin-top:12px" onclick="closeS()">Fechar</button>');
 const out=[],add=(ok,t)=>{out.push(`<div style="padding:7px 0;border-top:1px solid var(--ln);font-size:13.5px">${ok?'✅':'❌'} ${t}</div>`);const e=$('#dg');if(e)e.innerHTML=out.join('')};
 if(!ps.length)return add(0,'Nenhuma chave configurada. Cole a chave em Configurações → APIs e chaves.');
 for(const p of ps)for(const k of p.keys){const b=p.url.replace(/\/+$/,''),h={Authorization:'Bearer '+k};let d=null,er='';
 for(const u of [b+'/key',b+'/auth/key']){try{const j=await hget(u,h);d=j.data||j;break}catch(e){er=e.status==401||e.status==403?'inválida ou revogada':String(e.message||e)}}
 d?add(1,`Chave …${esc(k.slice(-4))} (${esc(p.name)}): válida${d.is_free_tier!=null?(d.is_free_tier?' · conta grátis (50 pedidos/dia)':' · conta com créditos'):''}${d.usage!=null?' · usado '+d.usage:''}`):add(0,`Chave …${esc(k.slice(-4))} (${esc(p.name)}): ${esc(er||'sem resposta')}`)}
 for(const x of [['Texto',[{role:'user',content:'Responda só: ok'}]],['Foto',[{role:'user',content:[{type:'text',text:'Responda só: ok'},{type:'image_url',image_url:{url:IMG1}}]}]]]){const t0=Date.now();
-try{const r=await aiCallX(x[1],40,null,{quiet:1});add(1,`${x[0]}: respondeu com <b>${esc(aiShort(r.model))}</b> (${r.prov}) em ${((Date.now()-t0)/1000).toFixed(1)} s`)}catch(e){add(0,`${x[0]}: ${esc(e.message)}`)}}
+try{const r=await aiCallX(x[1],600,null,{quiet:1});add(1,`${x[0]}: respondeu com <b>${esc(aiShort(r.model))}</b> (${r.prov}) em ${((Date.now()-t0)/1000).toFixed(1)} s`)}catch(e){add(0,`${x[0]}: ${esc(e.message)}`)}}
 add(1,'<small>Últimas tentativas:<br>'+(AILOG.slice(-8).map(l=>(l.ok?'✓':'✗')+' '+esc(aiShort(l.m))+' · …'+esc(l.k)+' · '+l.ms+' ms'+(l.ok?'':' · '+(l.st||'rede')+' '+esc(l.msg))).join('<br>')||'nenhuma')+'</small>')}
 Object.assign(E1,{"Água": "Water", "Recipientes": "Containers", "Registro": "Log", "Adicionar": "Add", "Meus recipientes": "My containers", "Garrafa, copo e meta do dia": "Bottle, glass and daily goal", "Preencher tudo com IA": "Fill everything with AI", "Foto do alimento": "Food photo", "Foto do rótulo": "Label photo", "Criar com IA": "Create with AI"});Object.assign(E2,{"ml de": "ml of", "Toque em um recipiente abaixo.": "Tap a container below.", "Meta batida!": "Goal reached!", "Faltam ": "Left: ", "Outro valor em ml": "Other amount in ml", "Novo recipiente": "New container", "Ex.: Garrafa 500 ml. Tocar no recipiente soma na água do dia.": "E.g. 500 ml bottle. Tapping a container adds to the day water.", "Nada registrado ainda.": "Nothing logged yet.", "Outros registros": "Other entries", "Mantenha pelo menos um recipiente.": "Keep at least one container.", "Informe os ml.": "Enter the ml.", "Digite o nome do alimento primeiro.": "Type the food name first.", "🤖 Analisando o alimento…": "🤖 Analyzing the food…", "Pronto. Confira os valores.": "Done. Check the values.", "Digite o nome (e a marca, se tiver) ou use uma foto. A IA preenche porção, calorias, macros, vitaminas, minerais e ingredientes. Confira depois.": "Type the name (and brand, if any) or use a photo. The AI fills portion, calories, macros, vitamins, minerals and ingredients. Check afterwards.", "A IA não achou os valores deste alimento. Tente outro nome ou uma foto.": "The AI could not find values for this food. Try another name or a photo.", "Chaves da API (uma por linha)": "API keys (one per line)", "Se uma chave atingir o limite, o app usa a próxima sozinho.": "If a key hits its limit, the app uses the next one by itself.", "Água · toque para adicionar": "Water · tap to add"});
 E2K.length=0;E2K.push(...Object.keys(E2).sort((a,b)=>b.length-a.length));
