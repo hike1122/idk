@@ -4,6 +4,7 @@ m=m.replace('</manifest>',P+'</manifest>');
 if(!m.includes('barcode_ui'))m=m.replace('</application>','<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui,ocr"/></application>');
 if(!m.includes('NotifSvc'))m=m.replace('</application>','<service android:name=".NotifSvc" android:label="Jejum e Dieta" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service></application>');
 if(!m.includes('AlarmService'))m=m.replace('</application>','<receiver android:name=".AlarmReceiver" android:exported="false"/><receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver><service android:name=".AlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback"/></application>');
+if(!m.includes('KeepService'))m=m.replace('</application>','<service android:name=".KeepService" android:exported="false" android:foregroundServiceType="dataSync"/></application>').replace('</manifest>','<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/></manifest>');
 fs.writeFileSync(f,m);
 const d='android/app/src/main/java/com/eu/jejumdieta/';fs.mkdirSync(d,{recursive:true});
 fs.writeFileSync(d+'NotifSvc.java',`package com.eu.jejumdieta;
@@ -769,6 +770,35 @@ public class AlarmService extends Service {
   }
 }
 `);
+fs.writeFileSync(d+'KeepService.java',`package com.eu.jejumdieta;
+
+import android.app.*;
+import android.content.Intent;
+import android.os.*;
+
+// mantém o app vivo enquanto a IA responde, com a tela bloqueada
+public class KeepService extends Service {
+  private final Handler h = new Handler(Looper.getMainLooper());
+  private PowerManager.WakeLock wl;
+  @Override public IBinder onBind(Intent i) { return null; }
+  @Override public int onStartCommand(Intent i, int flags, int id) {
+    Notification.Builder b;
+    if (Build.VERSION.SDK_INT >= 26) {
+      getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("ia", "IA", NotificationManager.IMPORTANCE_LOW));
+      b = new Notification.Builder(this, "ia");
+    } else b = new Notification.Builder(this);
+    Notification n = b.setContentTitle("A IA está respondendo").setSmallIcon(android.R.drawable.stat_notify_sync).build();
+    if (Build.VERSION.SDK_INT >= 29) startForeground(9100, n, 1); else startForeground(9100, n);
+    h.removeCallbacksAndMessages(null);
+    if (i == null || !i.getBooleanExtra("on", false)) { stopSelf(); return START_NOT_STICKY; }
+    if (wl == null) { wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jd:ia"); wl.setReferenceCounted(false); }
+    wl.acquire(180000);
+    h.postDelayed(this::stopSelf, 180000);
+    return START_NOT_STICKY;
+  }
+  @Override public void onDestroy() { h.removeCallbacksAndMessages(null); if (wl != null && wl.isHeld()) wl.release(); super.onDestroy(); }
+}
+`);
 fs.writeFileSync(d+'AlarmNow.java',`package com.eu.jejumdieta;
 
 import android.content.ContentResolver;
@@ -959,6 +989,15 @@ public class AlarmNow extends Plugin {
     o.put("ok", ok);
     o.put("exact", AlarmUtil.canExact(getContext()));
     call.resolve(o);
+  }
+
+  @PluginMethod
+  public void keep(PluginCall call) {
+    try {
+      android.content.Intent i = new android.content.Intent(getContext(), KeepService.class).putExtra("on", call.getBoolean("on", false));
+      if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i); else getContext().startService(i);
+      call.resolve();
+    } catch (Exception e) { call.reject(e.getMessage()); }
   }
 
   @PluginMethod

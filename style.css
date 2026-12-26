@@ -131,3 +131,9 @@ nav button{font-size:10.5px}
 .dots i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--m);animation:dt 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dt{0%,80%,100%{opacity:.25}40%{opacity:1}}
 .aibar{position:fixed;top:0;left:0;right:0;z-index:29;display:none;align-items:center;gap:8px;padding:max(env(safe-area-inset-top),8px) 12px 8px;font-size:13px;background:var(--bg2);border-bottom:1px solid var(--ln);box-shadow:0 2px 10px rgba(0,0,0,.08)}.aibar span{flex:1;min-width:0}.aibar button{padding:6px 10px;font-size:12.5px}.aibar.err{background:color-mix(in srgb,var(--r) 14%,var(--bg2))}
+
+:root{--c1:#4f6bff;--c2:#8b5cf6}
+.pri{background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff}
+svg.ei{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:inline-block}
+.sww{width:40px;height:40px;border-radius:50%;padding:0}.sww[aria-pressed=true]{outline:3px solid var(--t);outline-offset:2px}
+[data-rad="8"] :is(.card,button,input,select){border-radius:8px}[data-rad="2"] :is(.card,button,input,select){border-radius:2px}
