@@ -140,3 +140,15 @@ svg.ei{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentC
 :focus-visible:not([role=dialog]){outline:2px solid var(--t)!important;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 button,select,summary{min-height:44px;min-width:44px}
+
+/* tema azul-marinho, + central, anéis */
+:root[data-theme=dark]{--bg:#111225;--bg2:#15162b;--bg3:#23243c;--ln:#34354f;--blur:#15162bf2}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111225;--bg2:#15162b;--bg3:#23243c;--ln:#34354f;--blur:#15162bf2}}
+.pri{color:var(--brt,#fff)}
+nav .add{flex:none;width:56px;height:56px;border-radius:50%;padding:0;align-self:center;justify-content:center;background:var(--br);color:var(--brt)}
+.xt{display:flex;margin-bottom:12px}.xt button{flex:1;background:none;border-radius:0;border-bottom:3px solid transparent}.xt .on{border-color:var(--br)}
+.tri{display:flex;justify-content:space-between;gap:8px;text-align:center}.tri .ring{width:28vw;max-width:120px;height:auto;aspect-ratio:1;margin-bottom:6px}
+.tri .ring>div{position:relative;z-index:1}.tg{display:block;text-align:center;margin-top:10px;color:var(--m)}
+.tiles{display:flex;gap:10px;margin:12px 0}.tiles button{flex:1;background:none;padding:0;font-size:13px}
+.tiles b{display:grid;place-items:center;aspect-ratio:1;border-radius:16px;margin-bottom:6px;color:#111225;background:#ffc4ae}.tiles .t-bar{background:#baedc8}.tiles .t-cam{background:#8fbfbd}
+.tiles svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8}
