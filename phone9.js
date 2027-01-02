@@ -17,3 +17,10 @@ assert.deepStrictEqual(errs,[]);console.log('ok');await b.close()})().catch(e=>{
 await p.evaluate(()=>go('dieta'));assert.equal(await p.getAttribute('[onclick="dd(-1)"]','aria-label'),'Dia anterior');
 await p.evaluate(()=>sheet('<h2>x</h2>'));assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('role')),'dialog');
 await p.keyboard.press('Escape');assert.equal(await p.$('.sheet'),null);console.log('a11y ok');await b.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});
+// teclado, fundo inerte e apagar tudo
+(async()=>{const b=await chromium.launch(),p=await b.newPage();p.on('dialog',d=>d.accept());await p.goto('file://'+process.cwd()+'/index.html');
+await p.evaluate(()=>{go('dieta');window.__k=0;const d=document.createElement('div');d.setAttribute('onclick','__k++');d.textContent='k';app.append(d);kb(app);d.focus()});
+await p.keyboard.press('Enter');assert.equal(await p.evaluate(()=>__k),1);
+await p.evaluate(()=>bkSheet());assert(await p.evaluate(()=>app.inert));await p.keyboard.press('Escape');assert(!await p.evaluate(()=>app.inert));
+await p.evaluate(()=>{S.water_probe=1;save();bkSheet()});await p.click('[onclick="wipe()"]');await p.waitForTimeout(800);
+assert(!await p.evaluate(()=>S.water_probe),'data not wiped');console.log('kb+wipe ok');await b.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

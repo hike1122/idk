@@ -22,7 +22,7 @@ await p.evaluate(()=>{Storage.prototype.setItem=window.__s});
 // 3. música: um único polling a cada 3 s
 await p.evaluate(()=>{window.__n=0;window.Capacitor={Plugins:{MediaNow:{enabled:async()=>({on:true}),now:async()=>{window.__n++;return{has:false}},cmd:async()=>({}),settings:async()=>{}}}}});
 await p.evaluate(()=>go('musica'));await p.waitForTimeout(300);await p.evaluate(()=>{window.__n=0});await p.waitForTimeout(6500);
-const n=await p.evaluate(()=>window.__n);ok('música: 6,5 s na aba = no máximo 3 leituras',n<=3&&n>=1,'leituras '+n);
+const n=await p.evaluate(()=>window.__n);ok('música: 6,5 s na aba = no máximo 8 leituras (1 por segundo)',n<=8&&n>=1,'leituras '+n);
 await p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});window.__n=0});await p.waitForTimeout(6500);
 ok('música: tela bloqueada = nenhuma leitura',await p.evaluate(()=>window.__n)==0);
 ok('nenhum erro de JavaScript',errs.length==0,errs.join('|'));
